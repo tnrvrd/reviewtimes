@@ -322,27 +322,33 @@ function parseHistory(raw){
   // Sort ascending.
   events.sort((a,b)=>a.ts-b.ts);
 
-  // Walk from the end to find the most recent complete cycle.
-  let doneIdx = -1;
-  for(let i=events.length-1; i>=0; i--){
-    if(STATE_DONE.includes(events[i].state)){ doneIdx=i; break; }
-  }
-  if(doneIdx < 0)
-    return { error:'No "Ready for Distribution", "Approved", or "Rejected" row found. Submit only after a final decision.' };
-
-  let inIdx = -1;
-  for(let i=doneIdx-1; i>=0; i--){
-    if(events[i].state === STATE_IN){ inIdx=i; break; }
-  }
-  if(inIdx < 0)
-    return { error:'No "In Review" row found before the decision row.' };
-
+  // Pick the LATEST "Waiting for Review" — that starts the current cycle.
+  // Anything before it belongs to an earlier (e.g. rejected) cycle.
   let waitIdx = -1;
-  for(let i=inIdx-1; i>=0; i--){
+  for(let i=events.length-1; i>=0; i--){
     if(events[i].state === STATE_WAIT){ waitIdx=i; break; }
   }
   if(waitIdx < 0)
-    return { error:'No "Waiting for Review" row found before "In Review".' };
+    return { error:'No "Waiting for Review" row found.' };
+
+  // First "In Review" after that.
+  let inIdx = -1;
+  for(let i=waitIdx+1; i<events.length; i++){
+    if(events[i].state === STATE_IN){ inIdx=i; break; }
+  }
+  if(inIdx < 0)
+    return { error:'No "In Review" row found after "Waiting for Review".' };
+
+  // First "done" state after that — i.e. when Apple finished, NOT when the
+  // developer pressed "Release this version".
+  // (Pending Developer Release < Ready for Distribution if both exist, because
+  // Apple decides first, the dev releases later. We want Apple's moment.)
+  let doneIdx = -1;
+  for(let i=inIdx+1; i<events.length; i++){
+    if(STATE_DONE.includes(events[i].state)){ doneIdx=i; break; }
+  }
+  if(doneIdx < 0)
+    return { error:'No decision row (Pending Developer Release / Ready for Distribution / Approved / Rejected) found after "In Review".' };
 
   const queueHours  = (events[inIdx].ts   - events[waitIdx].ts) / 36e5;
   const reviewHours = (events[doneIdx].ts - events[inIdx].ts)   / 36e5;
