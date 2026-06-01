@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Submit your review time — The App Review Index</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,900&family=Spline+Sans+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== NAV ===== -->
+  <div class="nav">
+    <a href="index.html" class="home">&larr; Back to the index</a>
+    <span>Add your submission</span>
+    <a href="data.html">All reports &rarr;</a>
+  </div>
+
+  <!-- ===== MASTHEAD ===== -->
+  <div class="masthead">
+    <div class="kicker">
+      <span>The App Review Index</span>
+      <span class="live">Live · crowdsourced</span>
+    </div>
+    <h1>Add your <em>real</em> review time.</h1>
+    <p class="dek">Paste your App Store Connect history and we'll work out the queue and review hours. Or enter them by hand. Takes 20 seconds either way.</p>
+  </div>
+
+  <!-- ===== TABS ===== -->
+  <div class="tabs" id="tabs">
+    <button data-tab="paste" class="on">Paste from App Store Connect</button>
+    <button data-tab="manual">Enter manually</button>
+  </div>
+
+  <!-- ===== PASTE TAB ===== -->
+  <div class="tabpanel on" data-panel="paste">
+    <div class="panel">
+      <h2>Paste history</h2>
+      <p class="sub">The fastest way. We read the App Store Connect "History" rows and figure out the rest.</p>
+
+      <div class="paste-instructions">
+        How to grab it:
+        <ol>
+          <li>Open <code>App Store Connect</code> &rarr; your app &rarr; version</li>
+          <li>Scroll to <b>App Review</b> &rarr; click <b>History</b></li>
+          <li>Select all the rows (state / actor / timestamp) and copy</li>
+          <li>Paste below</li>
+        </ol>
+      </div>
+
+      <div class="field">
+        <label>App Store Connect history rows</label>
+        <textarea id="pasteIn" placeholder="Ready for Distribution&#9;Apple&#9;May 23, 2026 at 11:01 PM
+In Review&#9;Apple&#9;May 23, 2026 at 9:05 PM
+Waiting for Review&#9;you@example.com&#9;May 23, 2026 at 12:21 AM"></textarea>
+      </div>
+
+      <button class="submit" id="parseBtn" style="background:var(--ink);">Parse history &rarr;</button>
+
+      <div class="preview" id="preview">
+        <div class="title">Parsed result</div>
+        <div class="duo">
+          <div class="splitcard">
+            <span class="tag queue">Queue stage</span>
+            <div class="v" id="pvQueue">&mdash;</div>
+            <div class="n">Waiting for Review &rarr; In Review</div>
+          </div>
+          <div class="splitcard">
+            <span class="tag review">Review stage</span>
+            <div class="v" id="pvReview">&mdash;</div>
+            <div class="n">In Review &rarr; Decision</div>
+          </div>
+        </div>
+        <div class="totalrow">
+          <span class="lbl">Total wait</span>
+          <span class="v" id="pvTotal">&mdash;</span>
+        </div>
+        <div class="timeline" id="pvTimeline"></div>
+      </div>
+
+      <div class="msg" id="pasteMsg"></div>
+
+      <!-- After parse: extra fields + submit -->
+      <div id="pasteConfirm" style="display:none;margin-top:18px;">
+        <div class="field">
+          <label>Submission type</label>
+          <div class="seg" id="pasteSegType">
+            <button data-v="first" class="on">First submission</button>
+            <button data-v="update">Update</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Rejected before approval?</label>
+          <select id="pasteRejected">
+            <option value="0">No &mdash; approved first try</option>
+            <option value="1">Yes &mdash; rejected once</option>
+            <option value="2">Yes &mdash; rejected 2+ times</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>App category <span class="opt">(optional)</span></label>
+          <input type="text" id="pasteCategory" placeholder="e.g. Productivity, Game, Finance" maxlength="40">
+        </div>
+        <button class="submit" id="pasteSubmitBtn">Submit to the index &rarr;</button>
+        <div class="quota" id="pasteQuota"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MANUAL TAB ===== -->
+  <div class="tabpanel" data-panel="manual">
+    <div class="panel">
+      <h2>Enter manually</h2>
+      <p class="sub">If the paste didn't work, or you just have the numbers handy.</p>
+
+      <div class="field">
+        <label>Submission type</label>
+        <div class="seg" id="segType">
+          <button data-v="first" class="on">First submission</button>
+          <button data-v="update">Update</button>
+        </div>
+      </div>
+
+      <div class="stagebox">
+        <div class="head"><span class="sw sw-q"></span>Queue time</div>
+        <div class="desc">Waiting for Review &rarr; In Review.</div>
+        <div class="row">
+          <input type="number" id="qDays" placeholder="Days" min="0" max="60" step="1">
+          <input type="number" id="qHours" placeholder="Hours" min="0" max="23" step="1">
+        </div>
+      </div>
+
+      <div class="stagebox">
+        <div class="head"><span class="sw sw-r"></span>Review time</div>
+        <div class="desc">In Review &rarr; Approved or Rejected.</div>
+        <div class="row">
+          <input type="number" id="rDays" placeholder="Days" min="0" max="60" step="1">
+          <input type="number" id="rHours" placeholder="Hours" min="0" max="23" step="1">
+        </div>
+      </div>
+      <div class="hint" style="margin-top:-6px;margin-bottom:14px;">If a stage was near-instant, leave it 0. At least one stage must be above zero.</div>
+
+      <div class="field">
+        <label>Rejected before approval?</label>
+        <select id="rejected">
+          <option value="0">No &mdash; approved first try</option>
+          <option value="1">Yes &mdash; rejected once</option>
+          <option value="2">Yes &mdash; rejected 2+ times</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>App category <span class="opt">(optional)</span></label>
+        <input type="text" id="category" placeholder="e.g. Productivity, Game, Finance" maxlength="40">
+      </div>
+
+      <button class="submit" id="submitBtn">Submit to the index &rarr;</button>
+      <div class="msg" id="msg"></div>
+      <div class="quota" id="quota"></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <strong>The App Review Index</strong> &middot; <a href="index.html">view the data</a><br>
+    Submissions are rate-limited (3 per day) to keep the data clean.
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   SUPABASE CONFIG
+   ============================================================ */
+const SUPABASE_URL  = 'https://olmvooskzgcjpnagajrf.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_PpzWJ4RuRhC3_5-2mkPzlg_45joTfzF';
+
+const CONFIGURED = !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON.includes('YOUR_');
+const FN_URL     = `${SUPABASE_URL}/functions/v1/submit-report`;
+
+const $=id=>document.getElementById(id);
+
+/* ============================================================
+   DAILY QUOTA  (Layer 1 — localStorage, UX only)
+   Real enforcement is in the Edge Function (Layer 2).
+   ============================================================ */
+const DAILY_LIMIT=3;
+const QUOTA_KEY='review-index:quota';
+function todayKey(){ return new Date().toISOString().slice(0,10); }
+function getQuota(){
+  try{
+    const q=JSON.parse(localStorage.getItem(QUOTA_KEY)||'{}');
+    return q.day===todayKey() ? (q.count||0) : 0;
+  }catch(e){ return 0; }
+}
+function bumpQuota(){
+  const n=getQuota()+1;
+  try{ localStorage.setItem(QUOTA_KEY,JSON.stringify({day:todayKey(),count:n})); }
+  catch(e){}
+  return n;
+}
+function renderQuotas(){
+  const used=getQuota(), left=Math.max(0,DAILY_LIMIT-used);
+  const txt=`Daily quota: ${left} of ${DAILY_LIMIT} submissions left`;
+  $('quota').textContent=txt;
+  $('pasteQuota').textContent=txt;
+  if(left<=0){
+    ['submitBtn','pasteSubmitBtn'].forEach(id=>{
+      const b=$(id); b.disabled=true; b.textContent='Daily limit reached';
+    });
+  }
+}
+
+/* ============================================================
+   FORMAT HELPERS
+   ============================================================ */
+function fmt(h){
+  if(h==null) return '&mdash;';
+  if(h===0) return '0<small> hr</small>';
+  if(h<1) return `${Math.round(h*60)}<small> min</small>`;
+  if(h<24) return `${Math.round(h*10)/10}<small> hr</small>`;
+  const d=h/24;
+  return `${d>=10?Math.round(d):Math.round(d*10)/10}<small> day${d>=1.5?'s':''}</small>`;
+}
+function fmtPlain(h){ return fmt(h).replace(/<[^>]+>/g,''); }
+
+/* ============================================================
+   TAB SWITCHER
+   ============================================================ */
+$('tabs').querySelectorAll('button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    $('tabs').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    const tab=b.dataset.tab;
+    document.querySelectorAll('.tabpanel').forEach(p=>{
+      p.classList.toggle('on', p.dataset.panel===tab);
+    });
+  });
+});
+
+/* ============================================================
+   SEGMENTED TYPE TOGGLES  (one per tab)
+   ============================================================ */
+let subType='first', pasteSubType='first';
+function wireSeg(id, setter){
+  $(id).querySelectorAll('button').forEach(b=>{
+    b.addEventListener('click',()=>{
+      $(id).querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on'); setter(b.dataset.v);
+    });
+  });
+}
+wireSeg('segType', v=>subType=v);
+wireSeg('pasteSegType', v=>pasteSubType=v);
+
+/* ============================================================
+   APP STORE CONNECT HISTORY PARSER
+   ------------------------------------------------------------
+   Format (en-US):
+     <State>\t<Actor>\t<Month Day, Year at H:MM AM/PM>
+   State whitelist + chronology:
+     Waiting for Review  (start of queue)
+     In Review           (end of queue / start of review)
+     Ready for Distribution | Pending Developer Release |
+       Approved | Rejected   (end of review)
+   Algorithm:
+     1. Tokenize each line into [state, _, timestamp]
+     2. Sort chronologically ascending
+     3. Find latest cycle: last "done" state, then walk back
+        to most recent "In Review" before it, then most recent
+        "Waiting for Review" before that.
+     4. queueHours = inReview - waiting
+        reviewHours = done - inReview
+   ============================================================ */
+const STATE_WAIT  = 'Waiting for Review';
+const STATE_IN    = 'In Review';
+const STATE_DONE  = ['Ready for Distribution','Pending Developer Release','Approved','Rejected'];
+const ALL_STATES  = [STATE_WAIT, STATE_IN, ...STATE_DONE];
+
+// Date regex: "May 23, 2026 at 11:01 PM" / "May 23, 2026 11:01 PM" /
+// "May 23, 2026 11:01:23 PM" / date-only "May 23, 2026"
+const DATE_RE = /([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})(?:\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|am|pm))?/;
+
+function parseLineToEvent(line){
+  // Find the LONGEST known state that appears as a substring.
+  // (Longest-wins handles "Waiting for Review" containing "In Review".)
+  let state=null, stateIdx=-1, stateLen=0;
+  for(const s of ALL_STATES){
+    const idx=line.indexOf(s);
+    if(idx>=0 && s.length>stateLen){
+      state=s; stateIdx=idx; stateLen=s.length;
+    }
+  }
+  if(!state) return null;
+
+  // Pull a date out of the line (anywhere — before or after the state).
+  const m = line.match(DATE_RE);
+  if(!m) return null;
+  let dateStr = `${m[1]} ${m[2]}, ${m[3]}`;
+  if(m[4]) dateStr += ` ${m[4]}:${m[5]} ${m[6].toUpperCase()}`;
+  const ts = Date.parse(dateStr);
+  if(isNaN(ts)) return null;
+
+  return { state, ts };
+}
+
+function parseHistory(raw){
+  const lines = raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length) return { error:'Paste is empty.' };
+
+  const events = [];
+  for(const line of lines){
+    const ev = parseLineToEvent(line);
+    if(ev) events.push(ev);
+  }
+
+  if(events.length < 2)
+    return { error:'Could not find at least two history rows. Make sure you copied the state + timestamp columns.' };
+
+  // Sort ascending.
+  events.sort((a,b)=>a.ts-b.ts);
+
+  // Walk from the end to find the most recent complete cycle.
+  let doneIdx = -1;
+  for(let i=events.length-1; i>=0; i--){
+    if(STATE_DONE.includes(events[i].state)){ doneIdx=i; break; }
+  }
+  if(doneIdx < 0)
+    return { error:'No "Ready for Distribution", "Approved", or "Rejected" row found. Submit only after a final decision.' };
+
+  let inIdx = -1;
+  for(let i=doneIdx-1; i>=0; i--){
+    if(events[i].state === STATE_IN){ inIdx=i; break; }
+  }
+  if(inIdx < 0)
+    return { error:'No "In Review" row found before the decision row.' };
+
+  let waitIdx = -1;
+  for(let i=inIdx-1; i>=0; i--){
+    if(events[i].state === STATE_WAIT){ waitIdx=i; break; }
+  }
+  if(waitIdx < 0)
+    return { error:'No "Waiting for Review" row found before "In Review".' };
+
+  const queueHours  = (events[inIdx].ts   - events[waitIdx].ts) / 36e5;
+  const reviewHours = (events[doneIdx].ts - events[inIdx].ts)   / 36e5;
+
+  if(queueHours < 0 || reviewHours < 0)
+    return { error:'Timestamps look out of order. Double-check the rows.' };
+  if(queueHours + reviewHours <= 0)
+    return { error:'Both stages came out as zero. Are the timestamps the same?' };
+  if(queueHours > 60*24 || reviewHours > 60*24)
+    return { error:'A stage is over 60 days, which looks wrong. Double-check the rows.' };
+
+  return {
+    ok: true,
+    queueHours,
+    reviewHours,
+    rejected: events[doneIdx].state === 'Rejected',
+    timeline: {
+      wait:  events[waitIdx].ts,
+      inrev: events[inIdx].ts,
+      done:  events[doneIdx].ts,
+      doneState: events[doneIdx].state
+    }
+  };
+}
+
+/* ============================================================
+   PARSE BUTTON HANDLER
+   ============================================================ */
+let parsed = null;
+function showMsg(elId, html, kind){
+  const m=$(elId);
+  m.innerHTML=html; m.className='msg show '+(kind||'err');
+}
+function clearMsg(elId){ const m=$(elId); m.className='msg'; m.innerHTML=''; }
+
+function fmtTs(ts){
+  const d=new Date(ts);
+  return d.toLocaleString(undefined,{
+    month:'short', day:'numeric', year:'numeric',
+    hour:'numeric', minute:'2-digit'
+  });
+}
+
+$('parseBtn').addEventListener('click', ()=>{
+  clearMsg('pasteMsg');
+  $('preview').classList.remove('show');
+  $('pasteConfirm').style.display='none';
+  parsed = null;
+
+  const raw = $('pasteIn').value || '';
+  const res = parseHistory(raw);
+  if(res.error){
+    showMsg('pasteMsg', res.error + ' <br>You can switch to <b>Enter manually</b> above instead.', 'err');
+    return;
+  }
+
+  parsed = res;
+  $('pvQueue').innerHTML  = fmt(res.queueHours);
+  $('pvReview').innerHTML = fmt(res.reviewHours);
+  $('pvTotal').innerHTML  = fmt(res.queueHours + res.reviewHours);
+  $('pvTimeline').innerHTML =
+    `<b>Waiting for Review</b> &middot; ${fmtTs(res.timeline.wait)}<br>` +
+    `<b>In Review</b> &middot; ${fmtTs(res.timeline.inrev)}<br>` +
+    `<b>${res.timeline.doneState}</b> &middot; ${fmtTs(res.timeline.done)}`;
+  $('preview').classList.add('show');
+  $('pasteConfirm').style.display='block';
+
+  // Pre-fill rejection state if the cycle ended in Rejected.
+  if(res.rejected) $('pasteRejected').value='1';
+
+  if(res.queueHours === 0 || res.reviewHours === 0){
+    showMsg('pasteMsg',
+      'One stage parsed as 0 — that\'s allowed if it was near-instant. If it looks wrong, switch to manual.',
+      'info');
+  }
+});
+
+/* ============================================================
+   SUBMIT (shared between tabs)
+   ============================================================ */
+async function postReport(body){
+  if(!CONFIGURED){
+    return { ok:true, dev:true }; // local preview
+  }
+  const res = await fetch(FN_URL,{
+    method:'POST',
+    headers:{
+      'content-type':'application/json',
+      apikey:SUPABASE_ANON,
+      Authorization:`Bearer ${SUPABASE_ANON}`
+    },
+    body:JSON.stringify(body)
+  });
+  let data={};
+  try{ data=await res.json(); }catch(e){}
+  return { ok:res.ok, status:res.status, error:data.error };
+}
+
+async function doSubmit(body, btn, msgId, onSuccess){
+  if(getQuota()>=DAILY_LIMIT){
+    showMsg(msgId,'Daily limit reached. Please come back tomorrow.','err'); return;
+  }
+  btn.disabled=true; const oldHtml=btn.innerHTML; btn.textContent='Saving…';
+  const result = await postReport(body);
+  if(result.ok){
+    bumpQuota();
+    showMsg(msgId, `Logged. Your ${fmtPlain(body.queue_hours+body.review_hours)} report is now in the index. <a href="index.html">View the data &rarr;</a>`, 'ok');
+    btn.disabled=true; btn.textContent='Submitted ✓';
+    onSuccess && onSuccess();
+    renderQuotas();
+  }else{
+    btn.disabled=false; btn.innerHTML=oldHtml;
+    if(result.status===429){
+      showMsg(msgId,'Daily limit reached. Please come back tomorrow.','err');
+    }else{
+      showMsg(msgId, result.error || 'Could not save right now. Try again in a moment.', 'err');
+    }
+  }
+}
+
+/* ---- Paste tab submit ---- */
+$('pasteSubmitBtn').addEventListener('click', ()=>{
+  if(!parsed){ showMsg('pasteMsg','Parse the history first.','err'); return; }
+  doSubmit({
+    type: pasteSubType,
+    queue_hours: parsed.queueHours,
+    review_hours: parsed.reviewHours,
+    rejected: parseInt($('pasteRejected').value,10)||0,
+    category: ($('pasteCategory').value||'').trim().slice(0,40)
+  }, $('pasteSubmitBtn'), 'pasteMsg');
+});
+
+/* ---- Manual tab submit ---- */
+$('submitBtn').addEventListener('click', ()=>{
+  const qTotal=(parseFloat($('qDays').value)||0)*24+(parseFloat($('qHours').value)||0);
+  const rTotal=(parseFloat($('rDays').value)||0)*24+(parseFloat($('rHours').value)||0);
+
+  if(qTotal+rTotal<=0){
+    showMsg('msg','Enter a wait time &mdash; at least one stage above zero.','err'); return;
+  }
+  if(qTotal>60*24||rTotal>60*24){
+    showMsg('msg','Over 60 days for a single stage looks like a typo. Double-check.','err'); return;
+  }
+  if((parseFloat($('qHours').value)||0)>23||(parseFloat($('rHours').value)||0)>23){
+    showMsg('msg','Hours should be 0&ndash;23. Put extra days in the Days field.','err'); return;
+  }
+
+  doSubmit({
+    type: subType,
+    queue_hours: qTotal,
+    review_hours: rTotal,
+    rejected: parseInt($('rejected').value,10)||0,
+    category: ($('category').value||'').trim().slice(0,40)
+  }, $('submitBtn'), 'msg');
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderQuotas();
+if(!CONFIGURED){
+  showMsg('msg','Setup needed: add your Supabase URL and key. See README.','err');
+}
+</script>
+</body>
+</html>

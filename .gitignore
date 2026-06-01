@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Env / secrets
+.env
+.env.local
+*.local
+
+# Supabase CLI
+.supabase/
+supabase/.branches/
+supabase/.temp/
+
+# Node (if ever added)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+
+# Logs
+*.log

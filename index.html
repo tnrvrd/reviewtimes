@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The App Review Index — How long does App Store review take?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,900&family=Spline+Sans+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== MASTHEAD ===== -->
+  <div class="masthead">
+    <div class="kicker">
+      <span>The App Review Index</span>
+      <span class="live">Live · crowdsourced</span>
+      <a href="submit.html" class="add-cta">Add yours &rarr;</a>
+    </div>
+    <h1>How long does App Store review <em>actually</em> take?</h1>
+    <p class="dek">"24&ndash;48 hours," they say. Real submissions range from minutes to 10+ days. This index is built entirely from developer-reported data &mdash; add yours and watch the numbers move.</p>
+    <div class="stages">
+      <span><span class="sw sw-q"></span><b>Queue time</b> &mdash; Waiting for Review &rarr; In Review</span>
+      <span><span class="sw sw-r"></span><b>Review time</b> &mdash; In Review &rarr; Approved</span>
+    </div>
+  </div>
+
+  <!-- ===== STAT HERO ===== -->
+  <div class="stathero">
+    <div class="bigstat">
+      <div class="lbl">Median · total</div>
+      <div class="num" id="medTotal">&mdash;</div>
+    </div>
+    <div class="bigstat">
+      <div class="lbl">Average · total</div>
+      <div class="num" id="avgTotal">&mdash;</div>
+    </div>
+    <div class="bigstat">
+      <div class="lbl">Fastest reported</div>
+      <div class="num" id="minTotal">&mdash;</div>
+    </div>
+    <div class="bigstat">
+      <div class="lbl">Reports collected</div>
+      <div class="num" id="count">0</div>
+    </div>
+  </div>
+
+  <!-- ===== STATS PANEL ===== -->
+  <div class="panel">
+    <h2>The numbers</h2>
+    <p class="sub">Updates the instant anyone submits.</p>
+
+    <div class="splitrow">
+      <div class="splitcard">
+        <span class="tag queue">Queue stage</span>
+        <div class="v" id="queueMed">&mdash;</div>
+        <div class="n" id="queueN">no reports yet</div>
+      </div>
+      <div class="splitcard">
+        <span class="tag review">Review stage</span>
+        <div class="v" id="reviewMed">&mdash;</div>
+        <div class="n" id="reviewN">no reports yet</div>
+      </div>
+    </div>
+
+    <div class="splitrow">
+      <div class="splitcard">
+        <span class="tag" style="background:var(--ink)">First submission</span>
+        <div class="v" id="firstMed">&mdash;</div>
+        <div class="n" id="firstN">no reports yet</div>
+      </div>
+      <div class="splitcard">
+        <span class="tag" style="background:var(--muted)">Update</span>
+        <div class="v" id="updMed">&mdash;</div>
+        <div class="n" id="updN">no reports yet</div>
+      </div>
+    </div>
+
+    <div class="histwrap">
+      <div class="histtitle">Distribution of total wait times</div>
+      <div class="bars" id="bars"></div>
+      <div class="barlabels" id="barlabels"></div>
+    </div>
+  </div>
+
+  <!-- ===== FEED ===== -->
+  <div class="panel" style="margin-top:24px;">
+    <h2>Latest reports</h2>
+    <p class="sub">The most recent submissions from across the index.</p>
+    <div class="feed" id="feed">
+      <div class="empty">Loading the index&hellip;</div>
+    </div>
+    <div style="margin-top:18px;text-align:center;border-top:1.5px dashed var(--muted);padding-top:18px;">
+      <a href="data.html" style="display:inline-block;font-family:'Fraunces',serif;font-weight:600;font-size:1rem;background:var(--ink);color:#fff;text-decoration:none;padding:11px 22px;border:2.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transition:.1s;">Browse all reports &rarr;</a>
+    </div>
+  </div>
+
+  <!-- ===== BOTTOM CTA ===== -->
+  <div class="bottomcta">
+    <h3>Got a number to <em>share?</em></h3>
+    <p>Paste your App Store Connect history or enter manually &mdash; takes 20 seconds.</p>
+    <a href="submit.html">Add your submission &rarr;</a>
+  </div>
+
+  <div class="foot">
+    <strong>The App Review Index</strong> &middot; built from real developer reports<br>
+    Data is community-submitted and unverified. Outliers happen. Read the median, not the extremes.
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   SUPABASE CONFIG  (shared with submit.html)
+   ============================================================ */
+const SUPABASE_URL  = 'https://olmvooskzgcjpnagajrf.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_PpzWJ4RuRhC3_5-2mkPzlg_45joTfzF';
+
+const CONFIGURED = !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON.includes('YOUR_');
+const REST_URL   = `${SUPABASE_URL}/rest/v1/review_reports`;
+
+const $=id=>document.getElementById(id);
+let entries=[];
+
+/* ============================================================
+   DATA LAYER  (read only on this page)
+   ============================================================ */
+async function loadEntries(){
+  if(!CONFIGURED) return;
+  const res=await fetch(`${REST_URL}?select=*&order=created_at.asc`,{
+    headers:{ apikey:SUPABASE_ANON, Authorization:`Bearer ${SUPABASE_ANON}` }
+  });
+  if(!res.ok) throw new Error('read failed');
+  const rows=await res.json();
+  entries=rows.map(r=>({
+    type:r.type,
+    queue:Number(r.queue_hours),
+    review:Number(r.review_hours),
+    total:Number(r.queue_hours)+Number(r.review_hours),
+    rejected:r.rejected,
+    category:r.category||'',
+    ts:new Date(r.created_at).getTime()
+  }));
+}
+
+/* ============================================================
+   STAT HELPERS
+   ============================================================ */
+function median(a){
+  if(!a.length) return null;
+  const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);
+  return s.length%2?s[m]:(s[m-1]+s[m])/2;
+}
+function mean(a){ return a.length?a.reduce((p,c)=>p+c,0)/a.length:null; }
+function fmt(h){
+  if(h==null) return '&mdash;';
+  if(h===0) return '0<small> hr</small>';
+  if(h<1) return `${Math.round(h*60)}<small> min</small>`;
+  if(h<24) return `${Math.round(h*10)/10}<small> hr</small>`;
+  const d=h/24;
+  return `${d>=10?Math.round(d):Math.round(d*10)/10}<small> day${d>=1.5?'s':''}</small>`;
+}
+function fmtPlain(h){ return fmt(h).replace(/<[^>]+>/g,''); }
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function timeAgo(ts){
+  const d=Date.now()-ts,m=6e4,h=36e5,dy=864e5;
+  if(d<m)return'just now';
+  if(d<h)return Math.floor(d/m)+'m ago';
+  if(d<dy)return Math.floor(d/h)+'h ago';
+  return Math.floor(d/dy)+'d ago';
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render(){
+  const totals=entries.map(e=>e.total);
+  $('count').textContent=entries.length;
+  $('medTotal').innerHTML=totals.length?fmt(median(totals)):'&mdash;';
+  $('avgTotal').innerHTML=totals.length?fmt(mean(totals)):'&mdash;';
+  $('minTotal').innerHTML=totals.length?fmt(Math.min(...totals)):'&mdash;';
+
+  setStat('queue',  entries.map(e=>e.queue));
+  setStat('review', entries.map(e=>e.review));
+  setStat('first',  entries.filter(e=>e.type==='first').map(e=>e.total));
+  setStat('upd',    entries.filter(e=>e.type==='update').map(e=>e.total));
+
+  renderHist(totals);
+  renderFeed();
+}
+function setStat(key,arr){
+  $(key+'Med').innerHTML = arr.length ? fmt(median(arr)) : '&mdash;';
+  $(key+'N').textContent = arr.length
+    ? `${arr.length} report${arr.length>1?'s':''} · median`
+    : 'no reports yet';
+}
+
+const BUCKETS=[
+  {max:24,label:'<1d'},{max:48,label:'1-2d'},{max:72,label:'2-3d'},
+  {max:120,label:'3-5d'},{max:168,label:'5-7d'},{max:240,label:'7-10d'},
+  {max:Infinity,label:'10d+'}
+];
+function renderHist(totals){
+  const counts=BUCKETS.map(()=>0);
+  totals.forEach(h=>{
+    for(let i=0;i<BUCKETS.length;i++){ if(h<BUCKETS[i].max){counts[i]++;break;} }
+  });
+  const peak=Math.max(1,...counts);
+  $('bars').innerHTML=counts.map(c=>`
+    <div class="barcol">
+      <div class="cnt">${c||''}</div>
+      <div class="bar" style="height:${(c/peak)*100}%;
+        background:${c===peak&&c>0?'var(--accent)':'var(--ink)'}"></div>
+    </div>`).join('');
+  $('barlabels').innerHTML=BUCKETS.map(b=>`<span>${b.label}</span>`).join('');
+}
+
+function renderFeed(){
+  const feed=$('feed');
+  if(!entries.length){
+    feed.innerHTML='<div class="empty">No reports yet. Be the first &mdash; <a href="submit.html">add yours</a>.</div>';
+    return;
+  }
+  feed.innerHTML=[...entries].slice(-50).reverse().map(e=>{
+    const rej=e.rejected>0?` · rejected ${e.rejected===2?'2+×':'1×'}`:'';
+    const cat=e.category?` · ${escapeHtml(e.category)}`:'';
+    return `<div class="entry">
+      <span class="dur">${fmt(e.total)}</span>
+      <span class="split">${fmtPlain(e.queue)} queue + ${fmtPlain(e.review)} review</span>
+      <span class="meta">${e.type==='first'?'first':'update'}${rej}${cat}<br>${timeAgo(e.ts)}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async function(){
+  try{ await loadEntries(); }
+  catch(e){ /* fail silent on read */ }
+  render();
+})();
+</script>
+</body>
+</html>

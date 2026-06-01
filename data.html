@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>All reports — The App Review Index</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,900&family=Spline+Sans+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== NAV ===== -->
+  <div class="nav">
+    <a href="index.html" class="home">&larr; Back to the index</a>
+    <span>All reports</span>
+  </div>
+
+  <!-- ===== MASTHEAD ===== -->
+  <div class="masthead">
+    <div class="kicker">
+      <span>The App Review Index</span>
+      <span class="live">Live · crowdsourced</span>
+      <a href="submit.html" class="add-cta">Add yours &rarr;</a>
+    </div>
+    <h1>Every <em>report.</em></h1>
+    <p class="dek">The raw data behind the numbers. Click any column to sort. Tap a category to filter. Totals over 10 days are flagged red; under 24 hours are green.</p>
+  </div>
+
+  <!-- ===== DATA PANEL ===== -->
+  <div class="panel">
+    <h2>The full index</h2>
+    <p class="sub">Every submission since launch. No edits, no curation.</p>
+
+    <div class="datasummary" id="summary">Loading&hellip;</div>
+
+    <div class="chips" id="chips"></div>
+
+    <div class="tablewrap">
+      <table class="data" id="tbl">
+        <thead>
+          <tr>
+            <th data-key="total"    data-dir="desc">Total <span class="sortmark">▼</span></th>
+            <th data-key="queue"    data-dir="desc">Queue <span class="sortmark">▼</span></th>
+            <th data-key="review"   data-dir="desc">Review <span class="sortmark">▼</span></th>
+            <th data-key="type"     data-dir="asc">Type <span class="sortmark">▼</span></th>
+            <th data-key="rejected" data-dir="desc">Rejections <span class="sortmark">▼</span></th>
+            <th data-key="category" data-dir="asc">Category <span class="sortmark">▼</span></th>
+            <th data-key="ts"       data-dir="desc" class="sorted">Submitted <span class="sortmark">▼</span></th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="7" class="empty">Loading the index&hellip;</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="foot">
+    <strong>The App Review Index</strong> &middot; <a href="index.html">stats</a> &middot; <a href="submit.html">add yours</a><br>
+    Data is community-submitted and unverified. Outliers happen. Read the median, not the extremes.
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   SUPABASE CONFIG
+   ============================================================ */
+const SUPABASE_URL  = 'https://olmvooskzgcjpnagajrf.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_PpzWJ4RuRhC3_5-2mkPzlg_45joTfzF';
+const REST_URL      = `${SUPABASE_URL}/rest/v1/review_reports`;
+
+const $=id=>document.getElementById(id);
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let entries = [];
+let sortKey = 'ts';
+let sortDir = 'desc';     // 'asc' | 'desc'
+let activeCat = null;     // null = all
+
+/* ============================================================
+   FORMAT
+   ============================================================ */
+function fmt(h){
+  if(h==null) return '—';
+  if(h===0) return '0 hr';
+  if(h<1) return `${Math.round(h*60)} min`;
+  if(h<24) return `${Math.round(h*10)/10} hr`;
+  const d=h/24;
+  return `${d>=10?Math.round(d):Math.round(d*10)/10} day${d>=1.5?'s':''}`;
+}
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtDate(ts){
+  const d=new Date(ts);
+  return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+}
+
+/* ============================================================
+   LOAD
+   ============================================================ */
+async function load(){
+  const res = await fetch(`${REST_URL}?select=*&order=created_at.desc`,{
+    headers:{ apikey:SUPABASE_ANON, Authorization:`Bearer ${SUPABASE_ANON}` }
+  });
+  if(!res.ok) throw new Error('read failed');
+  const rows = await res.json();
+  entries = rows.map(r=>({
+    queue:    Number(r.queue_hours),
+    review:   Number(r.review_hours),
+    total:    Number(r.queue_hours)+Number(r.review_hours),
+    type:     r.type,
+    rejected: r.rejected,
+    category: (r.category||'').trim(),
+    ts:       new Date(r.created_at).getTime()
+  }));
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function renderSummary(view){
+  $('summary').innerHTML =
+    `<b>${view.length}</b> of <b>${entries.length}</b> report${entries.length===1?'':'s'}` +
+    (activeCat ? ` · filter: <b>${escapeHtml(activeCat)}</b>` : '');
+}
+
+function renderChips(){
+  // Count categories.
+  const counts = new Map();
+  for(const e of entries){
+    if(!e.category) continue;
+    counts.set(e.category, (counts.get(e.category)||0)+1);
+  }
+  const cats = [...counts.entries()].sort((a,b)=>b[1]-a[1]);
+
+  const allBtn = `<button class="chip ${activeCat===null?'on':''}" data-cat="">All <span class="n">${entries.length}</span></button>`;
+  const catBtns = cats.map(([c,n])=>
+    `<button class="chip ${activeCat===c?'on':''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)} <span class="n">${n}</span></button>`
+  ).join('');
+
+  $('chips').innerHTML = allBtn + catBtns;
+  $('chips').querySelectorAll('.chip').forEach(b=>{
+    b.addEventListener('click',()=>{
+      activeCat = b.dataset.cat || null;
+      render();
+    });
+  });
+}
+
+function compare(a,b,key,dir){
+  let x=a[key], y=b[key];
+  // Strings: empty goes last.
+  if(typeof x==='string' || typeof y==='string'){
+    x=(x||'').toString().toLowerCase();
+    y=(y||'').toString().toLowerCase();
+    if(x===y) return 0;
+    if(x==='') return 1;
+    if(y==='') return -1;
+    return dir==='asc' ? (x<y?-1:1) : (x<y?1:-1);
+  }
+  return dir==='asc' ? x-y : y-x;
+}
+
+function renderTable(view){
+  if(!view.length){
+    $('tbody').innerHTML = `<tr><td colspan="7" class="empty" style="padding:30px 0;text-align:center;">No reports match this filter.</td></tr>`;
+    return;
+  }
+  $('tbody').innerHTML = view.map(e=>{
+    const klass = e.total >= 240 ? 'slow' : (e.total < 24 ? 'fast' : '');
+    const rej = e.rejected===0 ? '—' : (e.rejected===1 ? '1×' : '2+×');
+    const rejCls = e.rejected>0 ? 'rej' : 'mono';
+    return `<tr>
+      <td class="total ${klass}">${fmt(e.total)}</td>
+      <td class="mono">${fmt(e.queue)}</td>
+      <td class="mono">${fmt(e.review)}</td>
+      <td class="tag-cell"><span class="${e.type}">${e.type}</span></td>
+      <td class="${rejCls}">${rej}</td>
+      <td class="mono">${e.category ? escapeHtml(e.category) : '—'}</td>
+      <td class="mono">${fmtDate(e.ts)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function render(){
+  // Filter.
+  let view = activeCat
+    ? entries.filter(e=>e.category===activeCat)
+    : entries.slice();
+  // Sort.
+  view.sort((a,b)=>compare(a,b,sortKey,sortDir));
+  // Header sort marker.
+  document.querySelectorAll('#tbl th').forEach(th=>{
+    th.classList.toggle('sorted', th.dataset.key===sortKey);
+    const mark = th.querySelector('.sortmark');
+    if(mark) mark.textContent = (th.dataset.key===sortKey ? (sortDir==='asc'?'▲':'▼') : '▼');
+  });
+  renderChips();
+  renderSummary(view);
+  renderTable(view);
+}
+
+/* ============================================================
+   SORT HEADERS
+   ============================================================ */
+document.querySelectorAll('#tbl th').forEach(th=>{
+  th.addEventListener('click',()=>{
+    const key=th.dataset.key;
+    if(sortKey===key){
+      sortDir = sortDir==='asc' ? 'desc' : 'asc';
+    }else{
+      sortKey = key;
+      sortDir = th.dataset.dir || 'desc';
+    }
+    render();
+  });
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async function(){
+  try{
+    await load();
+  }catch(e){
+    $('tbody').innerHTML = `<tr><td colspan="7" class="empty" style="padding:30px 0;text-align:center;">Could not load the index.</td></tr>`;
+    return;
+  }
+  if(!entries.length){
+    $('tbody').innerHTML = `<tr><td colspan="7" class="empty" style="padding:30px 0;text-align:center;">No reports yet. <a href="submit.html">Add the first one &rarr;</a></td></tr>`;
+    $('summary').innerHTML = '<b>0</b> reports';
+    return;
+  }
+  render();
+})();
+</script>
+</body>
+</html>
