@@ -281,39 +281,65 @@ const ALL_STATES  = [STATE_WAIT, STATE_IN, ...STATE_DONE];
 
 // Date regex: "May 23, 2026 at 11:01 PM" / "May 23, 2026 11:01 PM" /
 // "May 23, 2026 11:01:23 PM" / date-only "May 23, 2026"
-const DATE_RE = /([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})(?:\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|am|pm))?/;
+// Note: /g so we can walk every match in the whole paste.
+const DATE_RE = /([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})(?:\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|am|pm))?/g;
 
-function parseLineToEvent(line){
-  // Find the LONGEST known state that appears as a substring.
-  // (Longest-wins handles "Waiting for Review" containing "In Review".)
-  let state=null, stateIdx=-1, stateLen=0;
+// Token-based parse.
+// ------------------
+// Desktop App Store Connect copies each row as one line:
+//   Ready for Distribution\tApple\tMay 23, 2026 at 11:01 PM
+// Mobile Safari copies the same fields but stacks them across many lines,
+// often with the "User" / "Date" labels included:
+//   Ready for Distribution
+//   User Apple Date Jun 25, 2026 at 2:45 AM In Review
+//   ...
+// Rather than parsing line-by-line, we scan the WHOLE paste for known
+// state names and for dates, then pair each state with the next date
+// that appears after it in the text. This works for both layouts.
+function parseHistory(raw){
+  if(!raw || !raw.trim()) return { error:'Paste is empty.' };
+
+  // 1. Find every state occurrence and de-overlap.
+  const stateHits = [];
   for(const s of ALL_STATES){
-    const idx=line.indexOf(s);
-    if(idx>=0 && s.length>stateLen){
-      state=s; stateIdx=idx; stateLen=s.length;
+    let idx = 0;
+    while((idx = raw.indexOf(s, idx)) !== -1){
+      stateHits.push({ pos:idx, state:s, len:s.length });
+      idx += s.length;
     }
   }
-  if(!state) return null;
+  // Earliest first; longer wins at same start (defence in depth — case-
+  // sensitive matching already excludes "In Review" inside "Waiting for Review").
+  stateHits.sort((a,b) => a.pos - b.pos || b.len - a.len);
+  const states = [];
+  let lastEnd = -1;
+  for(const h of stateHits){
+    if(h.pos >= lastEnd){
+      states.push(h);
+      lastEnd = h.pos + h.len;
+    }
+  }
 
-  // Pull a date out of the line (anywhere — before or after the state).
-  const m = line.match(DATE_RE);
-  if(!m) return null;
-  let dateStr = `${m[1]} ${m[2]}, ${m[3]}`;
-  if(m[4]) dateStr += ` ${m[4]}:${m[5]} ${m[6].toUpperCase()}`;
-  const ts = Date.parse(dateStr);
-  if(isNaN(ts)) return null;
+  // 2. Find every date occurrence in the text.
+  const dates = [];
+  let m; DATE_RE.lastIndex = 0;
+  while((m = DATE_RE.exec(raw)) !== null){
+    let dateStr = `${m[1]} ${m[2]}, ${m[3]}`;
+    if(m[4]) dateStr += ` ${m[4]}:${m[5]} ${m[6].toUpperCase()}`;
+    const ts = Date.parse(dateStr);
+    if(!isNaN(ts)) dates.push({ pos:m.index, ts });
+  }
 
-  return { state, ts };
-}
-
-function parseHistory(raw){
-  const lines = raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  if(!lines.length) return { error:'Paste is empty.' };
-
+  // 3. Pair each state with the first date that appears after it,
+  //    monotonically consuming dates as we go.
   const events = [];
-  for(const line of lines){
-    const ev = parseLineToEvent(line);
-    if(ev) events.push(ev);
+  let di = 0;
+  for(const s of states){
+    while(di < dates.length && dates[di].pos <= s.pos) di++;
+    if(di < dates.length){
+      events.push({ state:s.state, ts:dates[di].ts });
+      di++;
+    }
   }
 
   if(events.length < 2)
